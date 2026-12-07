@@ -92,7 +92,8 @@
     'am-minutas': { titulo: 'MINUTAS PARA IMPRIMIR', nivel: 'jsw', render: function () { renderMinutas(); } },
     'am-control': { titulo: 'CONTROL DE DOCUMENTACIÓN', nivel: 'jsw', render: function () { renderControl(); } },
     'am-cronograma': { titulo: 'CRONOGRAMA LOGÍSTICA', nivel: 'top', render: function () { renderCronograma(); } },
-    'am-planococtel': { titulo: 'PLANO CÓCTEL', nivel: 'coord', render: function () { renderPlanoCoctel(); } }
+    'am-planococtel': { titulo: 'PLANO CÓCTEL', nivel: 'coord', render: function () { renderPlanoCoctel(); } },
+    'am-micamarero': { titulo: 'MI BODA', nivel: 'coord', render: function () { renderMiCamarero(); } }
   };
   function crearMenu() {
     const historico = document.getElementById('tab-historico');
@@ -113,6 +114,8 @@
     const mcam = document.getElementById('tab-jsw-minutacamareros');
     if (mcam && !document.getElementById('tab-am-minutas')) mcam.insertAdjacentHTML('afterend', '<button onclick="switchTab(\'am-minutas\')" id="tab-am-minutas" class="' + sub + '"><i class="fa-solid fa-print mr-1"></i>MINUTAS PARA IMPRIMIR</button>' +
       '<button onclick="switchTab(\'am-control\')" id="tab-am-control" class="' + sub + '"><i class="fa-solid fa-clipboard-check mr-1"></i>CONTROL DOCUMENTACIÓN</button>');
+    const cons = document.getElementById('tab-coordinadores-consumos');
+    if (cons && !document.getElementById('tab-am-micamarero')) cons.insertAdjacentHTML('beforebegin', '<button onclick="switchTab(\'am-micamarero\')" id="tab-am-micamarero" class="' + sub + ' am-solo-camarero"><i class="fa-solid fa-mobile-screen mr-1"></i>MI BODA</button>');
     const plano = document.getElementById('tab-plano');
     if (plano && !document.getElementById('tab-am-planococtel')) plano.insertAdjacentHTML('afterend', '<button onclick="switchTab(\'am-planococtel\')" id="tab-am-planococtel" class="' + sub + '">PLANO CÓCTEL</button>');
     const main = document.querySelector('main');
@@ -1628,7 +1631,7 @@
   function esCamarero() { return rolActual() === 'camarero'; }
   window.amEsCamarero = esCamarero;
   window.amMiPuesto = function (e) { return e ? miPuesto(e) : null; };
-  const CAM_TABS = ['calendar', 'historico', 'am-misbodas', 'coordinadores-consumos', 'coordinadores-equipos', 'plano', 'am-planococtel', 'am-minutas', '__am'];
+  const CAM_TABS = ['calendar', 'historico', 'am-misbodas', 'am-micamarero', 'coordinadores-consumos', 'coordinadores-equipos', 'plano', 'am-planococtel', 'am-minutas', '__am'];
   function miSubEquipo(e) {
     const c = e ? miPuesto(e) : null; if (!c) return '';
     const q = normNombre(c.equipo);
@@ -1648,7 +1651,7 @@
     const orig = window.switchTab;
     window.switchTab = function (tabId) {
       if (pcVista) pcCerrar();
-      if (api() && esCamarero() && CAM_TABS.indexOf(tabId) < 0) { tabId = evActual() ? 'coordinadores-consumos' : 'calendar'; }
+      if (api() && esCamarero() && CAM_TABS.indexOf(tabId) < 0) { tabId = evActual() ? 'am-micamarero' : 'calendar'; }
       const r = orig.call(this, tabId);
       if (api() && esCamarero()) {
         if (tabId === 'coordinadores-equipos') { const mi = marcarSubtabsCamarero(); try { switchSubTab('coordequipos', mi || 'tareas'); } catch (e) {} }
@@ -1667,6 +1670,111 @@
       return origPm.call(this, mode);
     };
   })();
+
+  // ═════════ MI BODA: la app del camarero (móvil) ═════════
+  // Pestañas abajo: Mis tareas · Plano · Minuta · Incidencia · Hojas. Las casillas se guardan en el móvil.
+  let cwTab = 'tareas';
+  window.amCwTab = function (t) { cwTab = t; renderMiCamarero(); const v = document.getElementById('view-am-micamarero'); if (v) v.scrollTop = 0; };
+  function cwClave(e, yo) { return 'am_cw_' + currentEventId + '_' + (yo ? yo.id : ''); }
+  function cwMarcas(e, yo) { try { return JSON.parse(localStorage.getItem(cwClave(e, yo)) || '{}'); } catch (err) { return {}; } }
+  window.amCwMarca = function (k, el) {
+    const e = evActual(); const yo = e ? miPuesto(e) : null; if (!yo) return;
+    const mk = cwMarcas(e, yo); if (el.checked) mk[k] = 1; else delete mk[k];
+    try { localStorage.setItem(cwClave(e, yo), JSON.stringify(mk)); } catch (err) {}
+    renderMiCamarero();
+  };
+  function cwColor(z) { try { return ZONE_COLORS[z] || null; } catch (e) { return null; } }
+  function cwNum(m) { return parseInt(m.calcNumber, 10) || 0; }
+  function cwSeccion(id, titulo, lista, mk) {
+    if (!lista.length) return '';
+    const hechas = lista.filter(function (t, i) { return mk[id + '_' + i]; }).length;
+    return '<section class="cw-card"><div class="cw-sec-t"><span>' + titulo + '</span><b>' + hechas + ' / ' + lista.length + '</b></div>' +
+      '<div class="cw-barra"><i style="width:' + Math.round(hechas * 100 / lista.length) + '%"></i></div>' +
+      lista.map(function (t, i) {
+        const k = id + '_' + i, ok = !!mk[k];
+        return '<label class="cw-tarea' + (ok ? ' ok' : '') + '"><input type="checkbox" ' + (ok ? 'checked' : '') + ' onchange="amCwMarca(\'' + k + '\', this)"><span>' + esc(t.charAt(0) + t.slice(1).toLowerCase()) + '</span></label>';
+      }).join('') + '</section>';
+  }
+  function renderMiCamarero() {
+    const root = document.getElementById('am-root-am-micamarero'); if (!root) return;
+    const e = evActual(); if (!e) return;
+    const yo = miPuesto(e);
+    const nav = '<nav class="cw-nav">' + [['tareas', 'fa-list-check', 'Mis tareas'], ['plano', 'fa-map', 'Plano'], ['minuta', 'fa-utensils', 'Minuta'], ['incidencia', 'fa-triangle-exclamation', 'Incidencia'], ['hojas', 'fa-folder-open', 'Hojas']].map(function (t) {
+      return '<button class="' + (cwTab === t[0] ? 'on' : '') + '" onclick="amCwTab(\'' + t[0] + '\')"><i class="fa-solid ' + t[1] + '"></i><span>' + t[2] + '</span></button>';
+    }).join('') + '</nav>';
+    const z = yo ? zonaKey(yo.zona) : '', col = z ? cwColor(z) : null;
+    let ocup = yo ? [txt(yo.ocupacion), txt(yo.equipo) && txt(yo.equipo) !== '-' ? 'Equipo ' + txt(yo.equipo).toLowerCase() : '', txt(yo.responsabilidad)].filter(Boolean).join(' · ') : '';
+    const sinRed = (typeof navigator !== 'undefined' && navigator.onLine === false);
+    let h = '<div class="cw">' +
+      '<header class="cw-cab"><div class="cw-hola"><span>Hola, ' + esc(yo ? txt(yo.nombre) : (api() ? api().nombre() : '')) + '</span>' +
+      (sinRed ? '<em class="cw-red"><i></i>Sin conexión · se guarda en el móvil</em>' : '') + '</div>' +
+      '<h1>' + esc(txt(getMinutaNombre(e)) || txt(e.boda)) + '</h1>' +
+      '<div class="cw-sub">' + esc([txt(e.ubicacion), txt(e.fecha) ? textoFecha(e.fecha) : '', txt(e.hora) ? 'servicio ' + txt(e.hora) : ''].filter(Boolean).join(' · ')) + '</div>' +
+      '<div class="cw-chips">' + (z ? '<span class="cw-chip" style="background:' + (col ? col.bg : '#2563eb') + ';color:' + (col ? col.text : '#fff') + '">Rango ' + esc(z) + '</span>' : '') +
+      (ocup ? '<span class="cw-chip cw-chip2">' + esc(ocup) + '</span>' : '') + '</div></header>';
+    if (!yo) {
+      h += '<div class="cw-cuerpo"><section class="cw-card"><p>No apareces en el LISTADO DE PERSONAL de esta boda con tu nombre (' + esc(api() ? api().nombre() : '') + '). Avisa al jefe de sala.</p></section></div>' + nav + '</div>';
+      root.innerHTML = h; return;
+    }
+    h += '<div class="cw-cuerpo" id="cw-cuerpo">';
+    if (cwTab === 'tareas') {
+      try { if (typeof recalcularNumeracion === 'function') recalcularNumeracion(); } catch (err) {}
+      const mesas = (e.items || []).filter(function (i) { return i.entity === 'mesa' && z && zonaKey(i.zona) === z; }).sort(function (a, b) { return cwNum(a) - cwNum(b); });
+      const comp = (e.camareros || []).filter(function (c) { return c !== yo && txt(c.nombre) && z && zonaKey(c.zona) === z; }).map(function (c) { return txt(c.nombre); });
+      const nums = mesas.map(function (m2) { return String(cwNum(m2) || txt(m2.name) || '·'); });
+      let pax = 0, nin = 0, tro = 0; mesas.forEach(function (m2) { pax += parseInt(m2.adultos, 10) || 0; nin += parseInt(m2.ninos, 10) || 0; tro += parseInt(m2.tronas, 10) || 0; });
+      let esp = []; try { meBoxes(e).forEach(function (b) { b.personas.forEach(function (x) { if (nums.indexOf(String(parseInt(x.mesa, 10))) >= 0) esp.push({ mesa: parseInt(x.mesa, 10), nombre: txt(x.nombre), tipo: txt(b.tipo), menu: txt(b.menu), color: b.color }); }); }); } catch (err) {}
+      esp.sort(function (a, b) { return a.mesa - b.mesa; });
+      h += '<section class="cw-card"><div class="cw-sec-t"><span>MIS MESAS' + (comp.length ? ' · CON ' + esc(comp.join(', ').toUpperCase()) : '') + '</span></div>' +
+        (nums.length ? '<div class="cw-mesas">' + nums.map(function (n) { return '<span style="border-color:' + (col ? col.bg : '#2563eb') + '">' + esc(n) + '</span>'; }).join('') + '</div>' +
+          '<div class="cw-pax">' + pax + ' adultos' + (nin ? ' · ' + nin + ' niños' : '') + (tro ? ' · ' + tro + ' tronas' : '') + '</div>'
+          : '<p class="cw-vacio">Aún no tienes mesas asignadas en el plano.</p>') +
+        esp.map(function (x) { return '<div class="cw-esp" style="border-left-color:' + x.color + '"><b>Mesa ' + x.mesa + ' · ' + esc(x.nombre) + ':</b> ' + esc((x.tipo + (x.menu ? ' · ' + x.menu : '')).toLowerCase()) + '</div>'; }).join('') +
+        (txt(yo.entrada) || txt(yo.salida) ? '<div class="cw-horario"><i class="fa-regular fa-clock"></i> Horario: ' + esc(txt(yo.entrada) || '—') + ' – ' + esc(txt(yo.salida) || '—') + '</div>' : '') +
+        '</section>';
+      let T = { pre: [], coctel: [], servicio: [], post: [] }; try { T = tsListaTareas(e, yo); } catch (err) {}
+      // Puntos del plano cóctel con su rango
+      let pcs = []; try { pcs = ((e.plano_coctel && e.plano_coctel.items) || []).filter(function (it) { return it.rango && it.rango === z && it.tipo !== 'TEXTO'; }).map(function (it) { return txt(it.texto || it.tipo); }); } catch (err) {}
+      const mk = cwMarcas(e, yo);
+      h += cwSeccion('pre', 'PRESERVICIO', T.pre, mk);
+      if (T.coctel.length || pcs.length) h += cwSeccion('coc', 'EN EL CÓCTEL' + (pcs.length ? ' · ' + esc(pcs.join(', ').toUpperCase()) : ''), T.coctel, mk) || '<section class="cw-card"><div class="cw-sec-t"><span>EN EL CÓCTEL</span></div><p>Puntos de tu rango: ' + esc(pcs.join(', ')) + '</p></section>';
+      h += cwSeccion('ser', 'SERVICIO', T.servicio, mk);
+      h += cwSeccion('pos', 'POSTSERVICIO', T.post, mk);
+      if (!T.pre.length && !T.servicio.length && !T.post.length && !T.coctel.length) h += '<section class="cw-card"><p class="cw-vacio">El jefe de sala aún no ha preparado tus tareas.</p></section>';
+    } else if (cwTab === 'plano') {
+      h += '<section class="cw-card cw-plano-card"><div class="cw-sec-t"><span>PLANO · RANGO ' + esc(z || '—') + '</span><button class="cw-mini" onclick="amPantallaCompleta([\'cw-plano\'])"><i class="fa-solid fa-expand"></i> En grande</button></div><div id="cw-plano"></div></section>';
+    } else if (cwTab === 'minuta') {
+      h += '<section class="cw-card"><div class="cw-sec-t"><span>MINUTA DE CAMAREROS</span><button class="cw-mini" onclick="amPantallaCompleta([\'cw-minuta\'])"><i class="fa-solid fa-expand"></i> En grande</button></div><div id="cw-minuta" class="cw-minuta"></div></section>';
+    } else if (cwTab === 'incidencia') {
+      h += '<div class="cw-inc">' + (typeof infPuntosHtml === 'function' ? infPuntosHtml(e) : '') + '</div>';
+    } else {
+      const H = [['coordinadores-consumos', 'fa-wine-bottle', 'Consumos'], ['coordinadores-equipos', 'fa-users', 'Mi equipo y tareas'], ['plano', 'fa-map-location-dot', 'Plano completo y seating'], ['am-planococtel', 'fa-champagne-glasses', 'Plano del cóctel'], ['am-minutas', 'fa-print', 'Mi folio para imprimir']];
+      h += '<section class="cw-card"><div class="cw-sec-t"><span>HOJAS DE LA BODA</span></div>' + H.map(function (x) { return '<button class="cw-hoja" onclick="switchTab(\'' + x[0] + '\')"><i class="fa-solid ' + x[1] + '"></i><span>' + x[2] + '</span><i class="fa-solid fa-chevron-right"></i></button>'; }).join('') + '</section>';
+    }
+    h += '</div>' + nav + '</div>';
+    root.innerHTML = h;
+    if (cwTab === 'plano') {
+      try {
+        const P = planoRecortado(); const cont = document.getElementById('cw-plano');
+        if (P && cont) {
+          const alto = Math.max(260, Math.round(window.innerHeight * 0.62));
+          encajarPlano(cont, P, alto);
+          if (P.ley) { P.ley.querySelectorAll('.zone-card').forEach(function (k) { if ((' ' + k.getAttribute('data-zona') + ' ').indexOf(' ' + z + ' ') >= 0) k.classList.add('am-mn-zona-mia'); }); cont.appendChild(P.ley); }
+        }
+      } catch (err) {}
+    }
+    if (cwTab === 'minuta') {
+      try {
+        const pv = currentMinutaCamarerosTab; currentMinutaCamarerosTab = 'principal'; renderMinutaCamareros();
+        const mc = clonar('#mc-paper-content'); currentMinutaCamarerosTab = pv;
+        const cont = document.getElementById('cw-minuta'); if (mc && cont) cont.appendChild(mc);
+      } catch (err) {}
+    }
+  }
+  // El camarero entra directamente en MI BODA al abrir su boda
+  window.addEventListener('online', function () { if (lastTabIdSeguro() === 'am-micamarero') renderMiCamarero(); });
+  window.addEventListener('offline', function () { if (lastTabIdSeguro() === 'am-micamarero') renderMiCamarero(); });
+  function lastTabIdSeguro() { try { return lastTabId; } catch (e) { return ''; } }
 
   let mbFiltro = '', mbAnio = '';
   function renderMisBodas() {

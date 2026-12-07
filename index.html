@@ -471,13 +471,13 @@
         @media print { body * { visibility:hidden !important; } #seating-a4-sheet,#seating-a4-sheet * { visibility:visible !important; } #seating-a4-sheet { position:absolute;left:0;top:0;width:210mm;min-height:297mm;box-shadow:none;border:none; } }
     </style>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="tema-colores.css?v=1796660675">
-    <link rel="stylesheet" href="tema.css?v=1796660675">
-    <link rel="stylesheet" href="tw.css?v=1796660675">
+    <link rel="stylesheet" href="tema-colores.css?v=1796661062">
+    <link rel="stylesheet" href="tema.css?v=1796661062">
+    <link rel="stylesheet" href="tw.css?v=1796661062">
 </head>
 <body class="h-screen w-screen flex flex-row">
-    <script src="firebase-config.js?v=1796660675"></script>
-    <script src="puente.js?v=1796660675"></script>
+    <script src="firebase-config.js?v=1796661062"></script>
+    <script src="puente.js?v=1796661062"></script>
 
     <!-- DATALISTS PARA MATERIALES -->
     <datalist id="dl-manteleria-art"><option value="MANTELES CASA"></option><option value="MANTELES ALQUILER"></option><option value="CUBREMANTEL CASA"></option><option value="CUBREMANTEL ALQUILER"></option><option value="SERVILLETAS CASA"></option><option value="SERVILLETAS ALQUILER"></option><option value="LITOS"></option></datalist>
@@ -3998,6 +3998,23 @@
             });
             return out;
         }
+        // Tareas de un camarero en texto (para su vista de móvil): ficha de TAREAS SERVICIO + hoja de equipo
+        function tsListaTareas(ev, cam) {
+            const d = (ev.tareas_servicio && ev.tareas_servicio[String(cam.id)]) || {};
+            const beb = normJsw(cam.ocupacion) === 'BEBIDA';
+            const v = (k, def) => String((d[k] != null ? d[k] : (def || '')) || '').trim();
+            const pre = [0, 1, 2, 3, 4].map(i => v('pre_' + i, TS_PRE[i])).filter(Boolean);
+            const rolDef = cam.servicio_coctel && cam.servicio_coctel !== '-' ? cam.servicio_coctel : '';
+            const coctel = [v('rol', rolDef), v('rol_2'), v('rol_3'), v('rol_4'), v('rol_5')].filter(Boolean);
+            const servicio = (beb
+                ? ['PRESENTACIÓN - PASILLO', 'SERVICIO DE BEBIDAS', '1º VIAJE PLATO SI ES NECESARIO', 'APOYO A PINCEAR Y DESBARASE', v('serv_0') ? 'BARRIDO DEL PLATO PRINCIPAL: ' + v('serv_0') : '', 'DESBARASADO PAN Y RESTOS', v('serv_1') ? 'ESPUMOSO Y CAFÉ: ' + v('serv_1') : '']
+                : ['PASILLO - PRESENTACIÓN', v('serv_0') ? 'COMIDAS: ' + v('serv_0') : '', v('serv_1') ? 'COMIDAS: ' + v('serv_1') : '', v('serv_2') ? 'COMIDAS: ' + v('serv_2') : '', v('serv_3') ? 'BARRIDO DEL PRINCIPAL: ' + v('serv_3') : '', v('serv_4') ? 'POSTRES: ' + v('serv_4') : '']).filter(Boolean);
+            const post = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => v('post_' + i)).filter(Boolean);
+            let hoja = []; try { hoja = tsTareasHoja(ev, cam); } catch (e) {}
+            const mete = (arr, t) => { if (t && arr.indexOf(t) < 0) arr.push(t); };
+            hoja.forEach(x => { if (x.f === 'CÓCTEL') mete(coctel, x.t); else if (x.f === 'SERVICIO') mete(servicio, x.t); else mete(post, x.t); });
+            return { pre, coctel, servicio, post: post.filter((t, i) => post.indexOf(t) === i) };
+        }
         function tsHojaHtml(ev, cam) {
             const l = tsTareasHoja(ev, cam);
             const col = { 'CÓCTEL': '#93C47D', 'SERVICIO': '#F1C232', 'POSTSERVICIO': '#EA9999' };
@@ -4044,7 +4061,7 @@
             const root = document.getElementById('jefesala-root');
             if (!root) return;
             if (!currentEventId || !appData.events[currentEventId]) {
-                root.innerHTML = `<div class="p-10 text-center text-[#9CA3AF] font-bold">Abre o crea un registro para ver esta hoja.</div>`;
+                root.innerHTML = `<div class="p-10 text-center text-gray-400 font-bold">Abre o crea un registro para ver esta hoja.</div>`;
                 return;
             }
             const ev = appData.events[currentEventId];
@@ -7130,8 +7147,8 @@
             pzImprimirBloques(bloques);
         }
     </script>
-    <script src="ficha_campos.js?v=1796660675"></script>
-    <script src="mejoras.js?v=1796660675"></script>
+    <script src="ficha_campos.js?v=1796661062"></script>
+    <script src="mejoras.js?v=1796661062"></script>
     <!-- Acceso (Firebase) -->
     <div id="nb-capa" class="nb-capa">
         <div id="nb-carga" class="nb-tarjeta">
@@ -7159,7 +7176,7 @@
     </div>
     <div id="nb-modal" class="nb-modal nb-oculto"><div id="nb-modal-caja" class="nb-modal-caja"></div></div>
 
-    <script type="module" src="nube.js?v=1796660675"></script>
+    <script type="module" src="nube.js?v=1796661062"></script>
     <script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('Sin modo offline', e); }); }); }</script>
 </body>
 </html>
