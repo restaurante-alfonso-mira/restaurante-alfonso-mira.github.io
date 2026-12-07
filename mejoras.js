@@ -2303,7 +2303,12 @@
     pcVista = env;
     document.body.classList.add('am-pcomp-abierta');
     pcZoom = 1; pcAplicarZoom();
-    if (ids && ids.length) setTimeout(function () { window.amPcompZoom(0); }, 30);
+    // Planos y hojas más anchas que la pantalla: se abren encajadas al ancho (luego + / − o pellizcar)
+    setTimeout(function () {
+      const cu = document.querySelector('#am-pcomp .am-pcomp-cuerpo');
+      if (ids && ids.length) window.amPcompZoom(0);
+      else if (cu && cu.scrollWidth > cu.clientWidth + 20) { window.amPcompZoom(0); if (pcZoom < 0.55) { pcZoom = 0.55; pcAplicarZoom(); } }
+    }, 60);
     try { history.pushState({ amPcomp: 1 }, ''); } catch (e) {}
     try { if (window.screen && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); } catch (e) {}
   };
@@ -2325,7 +2330,8 @@
     if (d === 0) {
       // Ajustar al ancho de la pantalla
       pcVista.style.zoom = 1;
-      const ancho = pcVista.scrollWidth || 1, disp = document.querySelector('#am-pcomp .am-pcomp-cuerpo').clientWidth - 12;
+      const cuerpo = document.querySelector('#am-pcomp .am-pcomp-cuerpo');
+      const ancho = Math.max(pcVista.scrollWidth, cuerpo.scrollWidth) || 1, disp = cuerpo.clientWidth - 12;
       pcZoom = Math.max(0.25, Math.min(1, disp / ancho));
     } else pcZoom = Math.max(0.25, Math.min(2.5, Math.round((pcZoom + d) * 10) / 10));
     pcAplicarZoom();

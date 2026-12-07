@@ -6769,7 +6769,9 @@
             const cont = hojaContenedor(vista); if (!cont) return;
             if (cont.querySelector('#costes-pass, #pm-pass')) { const c = cont.querySelector(':scope > .hoja-cab'); if (c) c.remove(); return; }
             const titulo = hojaTitulo(vista), sub = hojaSubtitulo();
-            let cab = cont.firstElementChild && cont.firstElementChild.classList.contains('hoja-cab') ? cont.firstElementChild : null;
+            let cab = cont.querySelector(':scope > .hoja-cab');
+            // Si algo se ha colocado delante (avisos), la cabecera vuelve arriba en vez de duplicarse
+            if (cab && cont.firstElementChild !== cab) cont.insertBefore(cab, cont.firstChild);
             // La cabecera se ajusta al ancho del contenido de la hoja (p. ej. 1100 px en Equipos)
             const ajustar = c => {
                 let w = 0; Array.from(cont.children).forEach(ch => { if (ch !== c && ch.offsetParent !== null) { const cs = getComputedStyle(ch); const mw = parseFloat(cs.maxWidth); w = Math.max(w, isNaN(mw) ? ch.getBoundingClientRect().width : Math.min(mw, ch.getBoundingClientRect().width || mw)); } });
