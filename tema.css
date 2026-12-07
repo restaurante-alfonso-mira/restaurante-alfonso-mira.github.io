@@ -607,73 +607,53 @@ body.am-pcomp-abierta { overflow: hidden; }
 .am-ver-grande { background: #3F5A2E; color: #fff; font-weight: 800; font-size: 13px; border-radius: 10px; padding: 8px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
 .am-ver-grande:hover { background: #34491F; }
 @media print { .am-ver-grande-fila { display: none !important; } }
-/* ── Móvil: ninguna hoja «baila» a lo ancho. Lo que es más ancho que la pantalla se desliza dentro de su propio recuadro ── */
+/* ── Móvil: la hoja nunca se mueve a lo ancho. Todo se ajusta al ancho de la pantalla:
+   lo que es más ancho (hojas tipo papel, tablas, planos) lo encoge mejoras.js (ajusteMovil).
+   Para verlo en grande: «Pantalla completa», con zoom de pellizco. ── */
 @media (max-width: 900px) {
   html, body { overflow-x: hidden; }
-  body > main [id^="view-"] { overflow-x: hidden; }
-  /* Filas de subpestañas (Informe, Consumos, Equipos…): una sola fila deslizable */
-  body > main *:has(> button[class*="subtab-btn"]) { overflow-x: auto; flex-wrap: nowrap !important; -webkit-overflow-scrolling: touch; scrollbar-width: none; max-width: 100%; }
-  body > main *:has(> button[class*="subtab-btn"])::-webkit-scrollbar { display: none; }
-  body > main *:has(> button[class*="subtab-btn"]) > button { flex: 0 0 auto; white-space: nowrap; }
-  /* Tablas anchas (Control, Ceremonia, Informe…) */
-  .am-tabla { display: block; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
-  /* Recuadros en fila que no caben */
-  #view-coordinadores-material .flex.gap-4 { flex-wrap: wrap; }
-}
-@media (max-width: 900px) {
-  body > main div.sticky.flex { overflow-x: auto; flex-wrap: nowrap !important; gap: 4px !important; padding: 10px 10px 0 !important; max-width: 100%; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  body > main div.sticky.flex::-webkit-scrollbar { display: none; }
-  body > main div.sticky.flex > button { flex: 0 0 auto; white-space: nowrap; font-size: 12px; }
-  #informe-root > .p-8 { padding: 12px !important; }
-  .inf-tab { display: block; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
-}
-@media (max-width: 900px) { .inf-2col { grid-template-columns: 1fr !important; } }
-/* ── Móvil: hojas tipo papel (Equipos, Protocolo, Evaluaciones, Menús especiales…) ──
-   Un solo desplazamiento por pantalla, en las dos direcciones, como una hoja de cálculo:
-   la hoja ya no va metida en un recuadro dentro de otro (eso hacía que «bailara»)
-   y la barra de pestañas queda fija arriba a la izquierda. */
-@media (max-width: 900px) {
+  html { touch-action: pan-x pan-y; }
+  body > main [id^="view-"] { overflow-x: hidden !important; }
+  /* Filas de subpestañas: una sola fila que se desliza con el dedo */
+  body > main *:has(> button[class*="subtab-btn"]), body > main div.sticky.flex { overflow-x: auto; flex-wrap: nowrap !important; -webkit-overflow-scrolling: touch; scrollbar-width: none; max-width: 100%; }
+  body > main *:has(> button[class*="subtab-btn"])::-webkit-scrollbar, body > main div.sticky.flex::-webkit-scrollbar { display: none; }
+  body > main *:has(> button[class*="subtab-btn"]) > button, body > main div.sticky.flex > button { flex: 0 0 auto; white-space: nowrap; }
+  body > main div.sticky.flex { gap: 4px !important; padding: 10px 10px 0 !important; }
+  body > main div.sticky.flex > button { font-size: 12px; }
+  /* Recuadros con desplazamiento propio dentro de la hoja: fuera (la hoja se ajusta entera) */
   #protocolo-root, #jefesala-root, [id^="jsw-root-"], [id^="eval-root-"], #menesp-root { overflow: visible !important; }
-  body > main [id^="view-"]:has(.jsw-grid, .prt-grid, [id^="eval-root-"] .min-h-full, #menesp-root > *, > div.p-8.flex-1.custom-scrollbar, .pedido-scroll-region) { overflow-x: auto !important; overscroll-behavior: contain; }
-  [id^="eval-root-"] .min-h-full { width: max-content; min-width: 100%; }
-  [id^="eval-root-"] .min-h-full > div.sticky { min-width: 0 !important; }
-  body > main div.sticky.flex { left: 0; width: 100vw; box-sizing: border-box; }
-  /* Recuadros de desplazamiento dentro de la hoja: fuera en el móvil */
+  body > main [id^="view-"] .overflow-x-auto:not(.sticky) { overflow-x: visible !important; }
   .consumos-sticky-scroll, .pedido-scroll-region { max-height: none !important; min-height: 0 !important; overflow: visible !important; }
   .pedido-scroll-title { position: static !important; }
   .consumos-sticky-scroll thead th, .pedido-scroll-region thead th { position: static !important; }
-}
-@media (max-width: 900px) {
   body > main [id^="view-"] > div.p-8.flex-1.custom-scrollbar { overflow: visible !important; padding: 12px !important; }
-}
-/* Plano cóctel en el móvil: el lienzo completo (900 px), sin recortar puntos; se desliza con la hoja.
-   El dedo sobre un hueco vacío desplaza la pantalla; solo los puntos se arrastran. */
-@media (max-width: 900px) {
+  #plano-editor-area { overflow-x: visible !important; }
+  [data-am-fit] { transform-origin: top left; }
+  /* Informe y otras hojas */
+  #informe-root > .p-8 { padding: 12px !important; }
+  .inf-2col { grid-template-columns: 1fr !important; }
+  #view-coordinadores-material .flex.gap-4 { flex-wrap: wrap; }
+  /* Plano cóctel: el dedo sobre un hueco desplaza la pantalla; solo los puntos se arrastran */
   .am-pc-lienzo { max-width: none; touch-action: pan-x pan-y; }
   .am-pc-lienzo .am-pc-it { touch-action: none; }
-  body > main [id^="view-"]:has(.am-pc-lienzo) { overflow-x: auto !important; }
-  #am-root-am-planococtel { width: max-content; min-width: 100%; }
-  #am-root-am-planococtel > *:not(.am-pc-lienzo):not(.am-pc-rangos) { position: sticky; left: 0; max-width: calc(100vw - 24px); }
-  /* Botones de modo del plano (Principal / Camareros / Seating): caben en 320 px */
   #btn-mode-principal, #btn-mode-camareros, #btn-mode-seating { padding: 6px 8px !important; font-size: 12px !important; }
-}
-
-/* Móvil: títulos antiguos de las hojas más pequeños (la cabecera oscura ya dice qué hoja es) y menos relleno */
-@media (max-width: 900px) {
+  /* Títulos antiguos más pequeños y menos relleno */
   body > main [id^="view-"] :is(h1, h2).text-4xl, body > main [id^="view-"] :is(h1, h2).text-3xl { font-size: 20px !important; line-height: 1.2 !important; }
   body > main [id^="view-"] :is(h1, h2, h3).text-2xl { font-size: 18px !important; line-height: 1.25 !important; }
   body > main [id^="view-"] .p-8:not(.flex-1) { padding: 14px !important; }
   body > main [id^="view-"] .p-6 { padding: 12px !important; }
   body > main [id^="view-"] .mb-8 { margin-bottom: 14px !important; }
-  /* Listado de personal: la tabla conserva su ancho y se desliza con la hoja */
-  #view-camareros-listado { overflow-x: auto !important; }
   #view-camareros-listado table { min-width: 860px; }
+  /* Franja de modo visión: nunca más ancha que la pantalla */
+  #vision-banner { max-width: calc(100vw - 16px); overflow: hidden; }
+  #vision-banner > div { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .am-vercomo-barra { max-width: calc(100vw - 16px); flex-wrap: nowrap; overflow: hidden; }
 }
 @media (max-width: 370px) { .am-pcomp-btn span { display: none; } .am-pcomp-btn { padding: 0 11px; } }
-/* Dentro de pantalla completa la hoja ocupa todo el ancho que necesite */
-.am-pcomp-env > [id^="view-"] { overflow: visible !important; }
-/* Pantalla completa: la hoja se desplaza entera dentro de la capa (sin recuadros internos) */
+/* Pantalla completa: la hoja entera, encajada al ancho y con zoom de pellizco */
+.am-pcomp-env > [id^="view-"] { overflow: visible !important; height: auto !important; }
 .am-pcomp-env [id^="view-"] > div.p-8.flex-1.custom-scrollbar { overflow: visible !important; }
-.am-pcomp-env [id^="view-"] { height: auto !important; }
-.am-pcomp-env div.sticky.flex { position: sticky; left: 0; top: 0; width: 100vw; box-sizing: border-box; overflow-x: auto; flex-wrap: nowrap !important; }
-.am-pcomp-env div.sticky.flex > button { flex: 0 0 auto; white-space: nowrap; }
+.am-pcomp-env div.sticky { position: static !important; }
+.am-pcomp-env [id^="view-"] .overflow-x-auto { overflow-x: visible !important; }
+.am-pcomp-cuerpo { touch-action: pan-x pan-y !important; }
+.am-pcomp-env div.sticky.flex { flex-wrap: wrap !important; }

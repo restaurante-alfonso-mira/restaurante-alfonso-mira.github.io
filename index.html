@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Alfonso Mira · Planning</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <meta name="theme-color" content="#1F1B16">
     <link rel="icon" href="favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
@@ -471,13 +471,13 @@
         @media print { body * { visibility:hidden !important; } #seating-a4-sheet,#seating-a4-sheet * { visibility:visible !important; } #seating-a4-sheet { position:absolute;left:0;top:0;width:210mm;min-height:297mm;box-shadow:none;border:none; } }
     </style>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="tema-colores.css?v=1796659313">
-    <link rel="stylesheet" href="tema.css?v=1796659313">
-    <link rel="stylesheet" href="tw.css?v=1796659313">
+    <link rel="stylesheet" href="tema-colores.css?v=1796660675">
+    <link rel="stylesheet" href="tema.css?v=1796660675">
+    <link rel="stylesheet" href="tw.css?v=1796660675">
 </head>
 <body class="h-screen w-screen flex flex-row">
-    <script src="firebase-config.js?v=1796659313"></script>
-    <script src="puente.js?v=1796659313"></script>
+    <script src="firebase-config.js?v=1796660675"></script>
+    <script src="puente.js?v=1796660675"></script>
 
     <!-- DATALISTS PARA MATERIALES -->
     <datalist id="dl-manteleria-art"><option value="MANTELES CASA"></option><option value="MANTELES ALQUILER"></option><option value="CUBREMANTEL CASA"></option><option value="CUBREMANTEL ALQUILER"></option><option value="SERVILLETAS CASA"></option><option value="SERVILLETAS ALQUILER"></option><option value="LITOS"></option></datalist>
@@ -2135,7 +2135,7 @@
             clearSelection(); selectedItemId = id; const el = document.getElementById(id); el.classList.add('selected'); const item = appData.events[currentEventId].items.find(i => i.id === id); activeTransform = { type: handleType, item: item, el: el, startX: item.x, startY: item.y, startW: item.w, startH: item.h, startRot: item.rotation || 0, mouseX: e.clientX, mouseY: e.clientY }; if(handleType === 'rotate') { const rect = el.getBoundingClientRect(); activeTransform.centerX = rect.left + rect.width / 2; activeTransform.centerY = rect.top + rect.height / 2; } document.addEventListener('mousemove', handleItemMove); document.addEventListener('mouseup', handleItemUp); 
         }
         
-        function handleItemMove(e) { if (!activeTransform || currentPlanoMode === 'camareros') return; const t = activeTransform; const dx = e.clientX - t.mouseX; const dy = e.clientY - t.mouseY; if (t.type === 'move') { t.item.x = t.startX + dx; t.item.y = t.startY + dy; } else if (t.type === 'rotate') { const angle = Math.atan2(e.clientY - t.centerY, e.clientX - t.centerX); t.item.rotation = (angle * 180 / Math.PI) + 90; } else { const rad = -t.startRot * Math.PI / 180; const localDx = dx * Math.cos(rad) - dy * Math.sin(rad); const localDy = dx * Math.sin(rad) + dy * Math.cos(rad); let newW = t.startW, newH = t.startH, newX = t.startX, newY = t.startY; if (t.type.includes('e')) newW += localDx; if (t.type.includes('w')) { newW -= localDx; newX += dx; } if (t.type.includes('s')) newH += localDy; if (t.type.includes('n')) { newH -= localDy; newY += dy; } newW = Math.max(30, newW); newH = Math.max(30, newH); if(t.item.entity === 'mesa' && t.item.type === 'redonda') { const maxDim = Math.max(newW, newH); newW = maxDim; newH = maxDim; } t.item.w = newW; t.item.h = newH; t.item.x = newX; t.item.y = newY; } updateElementVisuals(t.item, t.el); recalcularNumeracion(); }
+        function handleItemMove(e) { if (!activeTransform || currentPlanoMode === 'camareros') return; const t = activeTransform; const zc = parseFloat((document.getElementById('canvas-plano') || {style:{}}).style.zoom) || 1; const dx = (e.clientX - t.mouseX) / zc; const dy = (e.clientY - t.mouseY) / zc; if (t.type === 'move') { t.item.x = t.startX + dx; t.item.y = t.startY + dy; } else if (t.type === 'rotate') { const angle = Math.atan2(e.clientY - t.centerY, e.clientX - t.centerX); t.item.rotation = (angle * 180 / Math.PI) + 90; } else { const rad = -t.startRot * Math.PI / 180; const localDx = dx * Math.cos(rad) - dy * Math.sin(rad); const localDy = dx * Math.sin(rad) + dy * Math.cos(rad); let newW = t.startW, newH = t.startH, newX = t.startX, newY = t.startY; if (t.type.includes('e')) newW += localDx; if (t.type.includes('w')) { newW -= localDx; newX += dx; } if (t.type.includes('s')) newH += localDy; if (t.type.includes('n')) { newH -= localDy; newY += dy; } newW = Math.max(30, newW); newH = Math.max(30, newH); if(t.item.entity === 'mesa' && t.item.type === 'redonda') { const maxDim = Math.max(newW, newH); newW = maxDim; newH = maxDim; } t.item.w = newW; t.item.h = newH; t.item.x = newX; t.item.y = newY; } updateElementVisuals(t.item, t.el); recalcularNumeracion(); }
         function handleItemUp() { if (currentPlanoMode === 'camareros') return; document.removeEventListener('mousemove', handleItemMove); document.removeEventListener('mouseup', handleItemUp); activeTransform = null; scheduleSave(); renderCanvas(); }
         function saveTextContent(e, id) { const item = appData.events[currentEventId].items.find(i => i.id === id); if(item && e.target) { item.texto = e.target.innerText; scheduleSave(); } }
         function dragStart(e, type) { if(currentPlanoMode === 'camareros') return; e.dataTransfer.setData('source', 'sidebar'); e.dataTransfer.setData('type', type); const rect = e.target.getBoundingClientRect(); dragOffset.x = e.clientX - rect.left; dragOffset.y = e.clientY - rect.top; }
@@ -7130,8 +7130,8 @@
             pzImprimirBloques(bloques);
         }
     </script>
-    <script src="ficha_campos.js?v=1796659313"></script>
-    <script src="mejoras.js?v=1796659313"></script>
+    <script src="ficha_campos.js?v=1796660675"></script>
+    <script src="mejoras.js?v=1796660675"></script>
     <!-- Acceso (Firebase) -->
     <div id="nb-capa" class="nb-capa">
         <div id="nb-carga" class="nb-tarjeta">
@@ -7159,7 +7159,7 @@
     </div>
     <div id="nb-modal" class="nb-modal nb-oculto"><div id="nb-modal-caja" class="nb-modal-caja"></div></div>
 
-    <script type="module" src="nube.js?v=1796659313"></script>
+    <script type="module" src="nube.js?v=1796660675"></script>
     <script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('Sin modo offline', e); }); }); }</script>
 </body>
 </html>

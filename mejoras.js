@@ -1894,7 +1894,8 @@
     });
     lz.addEventListener('pointermove', function (ev) {
       if (!arr) return;
-      const dx = ev.clientX - arr.x, dy = ev.clientY - arr.y;
+      const zl = parseFloat((document.getElementById('am-pc-lienzo') || { style: {} }).style.zoom) || 1;
+      const dx = (ev.clientX - arr.x) / zl, dy = (ev.clientY - arr.y) / zl;
       if (arr.tam) { arr.it.w = Math.max(30, Math.round(arr.ow + dx)); arr.it.h = Math.max(24, Math.round(arr.oh + dy)); arr.el.style.width = arr.it.w + 'px'; arr.el.style.height = arr.it.h + 'px'; }
       else { arr.it.x = Math.max(0, Math.min(900 - arr.it.w, Math.round(arr.ox + dx))); arr.it.y = Math.max(0, Math.min(600 - arr.it.h, Math.round(arr.oy + dy))); arr.el.style.left = arr.it.x + 'px'; arr.el.style.top = arr.it.y + 'px'; }
     });
@@ -2277,7 +2278,82 @@
   }
   // Móvil: ver la hoja abierta a pantalla completa (planos y hojas anchas), con zoom y botón para volver
   // pcVista = envoltorio con lo que se está viendo; pcMov = elementos movidos y su sitio original
-  let pcVista = null, pcMov = [], pcZoom = 1;
+  let pcVista = null, pcMov = [], pcZoom = 1, pcMin = 1;
+
+  // ═════ Móvil: ninguna hoja se mueve a lo ancho. Lo que es más ancho que la pantalla
+  // (hojas tipo papel, tablas, planos) se encoge hasta caber; para verlo en grande, Pantalla completa ═════
+  function esMovil() { return !!(window.matchMedia && window.matchMedia('(max-width: 900px)').matches); }
+  function quitarAjustes(raiz) {
+    (raiz || document).querySelectorAll('[data-am-fit]').forEach(function (e) { e.style.zoom = ''; e.removeAttribute('data-am-fit'); });
+  }
+  function anchoUtil(el) {
+    const cs = getComputedStyle(el);
+    return el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  }
+  function ajustarDentro(raiz) {
+    const pila = [raiz];
+    while (pila.length) {
+      const p = pila.shift();
+      const disp = anchoUtil(p);
+      if (disp <= 0) continue;
+      for (let i = 0; i < p.children.length; i++) {
+        const h = p.children[i];
+        if (h.offsetParent === null) continue;
+        const cs = getComputedStyle(h);
+        if (cs.position === 'fixed' || cs.position === 'absolute') continue;
+        if (cs.overflowX === 'auto' || cs.overflowX === 'scroll') continue; // filas de pestañas: se deslizan solas
+        const w = h.offsetWidth;
+        if (w > disp + 2) {
+          const z = Math.max(0.2, Math.floor((disp / w) * 1000) / 1000);
+          h.style.zoom = z; h.setAttribute('data-am-fit', '1');
+        } else if (h.children.length && cs.display !== 'inline' && h.tagName !== 'SELECT' && h.tagName !== 'svg') pila.push(h);
+      }
+    }
+  }
+  let ajTemp = null;
+  function ajusteMovil() {
+    if (pcVista) return;
+    if (!esMovil()) { if (document.querySelector('[data-am-fit]')) quitarAjustes(document); return; }
+    const v = vistaActiva(); if (!v) return;
+    quitarAjustes(v);
+    try { const t0 = performance.now(); ajustarDentro(v); window.__amAjusteMs = Math.round(performance.now() - t0); } catch (e) {}
+  }
+  window.amAjusteMovil = ajusteMovil;
+  function programarAjuste() { clearTimeout(ajTemp); ajTemp = setTimeout(ajusteMovil, 160); }
+  (function () {
+    const arr = function () {
+      const main = document.querySelector('body > main'); if (!main) return;
+      new MutationObserver(function (muts) {
+        // solo cambios de contenido (no los zoom que pone el propio ajuste)
+        for (let i = 0; i < muts.length; i++) if (muts[i].type === 'childList' || muts[i].attributeName === 'class') { programarAjuste(); return; }
+      }).observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+      window.addEventListener('resize', programarAjuste);
+      window.addEventListener('orientationchange', function () { setTimeout(ajusteMovil, 300); });
+      programarAjuste();
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arr); else arr();
+  })();
+  // Pellizcar para ampliar dentro de Pantalla completa
+  let pellizco = null;
+  function distDedos(t) { const dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy) || 1; }
+  function conectarPellizco(cuerpo) {
+    if (cuerpo._pellizco) return; cuerpo._pellizco = true;
+    cuerpo.addEventListener('touchstart', function (e) {
+      if (!pcVista || e.touches.length !== 2) return;
+      const r = cuerpo.getBoundingClientRect();
+      pellizco = { d: distDedos(e.touches), z: pcZoom, fx: (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, fy: (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top, sl: cuerpo.scrollLeft, st: cuerpo.scrollTop };
+    }, { passive: true });
+    cuerpo.addEventListener('touchmove', function (e) {
+      if (!pellizco || e.touches.length !== 2) return;
+      e.preventDefault();
+      const nz = Math.max(Math.min(pcMin, 1) * 0.8, Math.min(3, pellizco.z * distDedos(e.touches) / pellizco.d));
+      const k = nz / pellizco.z;
+      pcZoom = nz; pcAplicarZoom();
+      cuerpo.scrollLeft = (pellizco.sl + pellizco.fx) * k - pellizco.fx;
+      cuerpo.scrollTop = (pellizco.st + pellizco.fy) * k - pellizco.fy;
+    }, { passive: false });
+    cuerpo.addEventListener('touchend', function (e) { if (e.touches.length < 2) pellizco = null; }, { passive: true });
+  }
   function vistaActiva() {
     const vs = document.querySelectorAll('body > main [id^="view-"]');
     for (let i = 0; i < vs.length; i++) if (!vs[i].classList.contains('hidden') && vs[i].offsetParent !== null) return vs[i];
@@ -2302,13 +2378,18 @@
     els.forEach(function (e) { env.appendChild(e); });
     pcVista = env;
     document.body.classList.add('am-pcomp-abierta');
+    // La hoja recupera su tamaño real: la capa toma el ancho de lo más ancho que había encogido
+    const encogidos = Array.prototype.slice.call(env.querySelectorAll('[data-am-fit]'));
+    quitarAjustes(env);
+    if (!(ids && ids.length)) {
+      const re = env.getBoundingClientRect();
+      let w0 = cuerpo.clientWidth;
+      encogidos.forEach(function (el) { const r = el.getBoundingClientRect(); w0 = Math.max(w0, Math.ceil(r.right - re.left + 24)); });
+      if (w0 > cuerpo.clientWidth + 4) env.style.width = w0 + 'px';
+    }
     pcZoom = 1; pcAplicarZoom();
-    // Planos y hojas más anchas que la pantalla: se abren encajadas al ancho (luego + / − o pellizcar)
-    setTimeout(function () {
-      const cu = document.querySelector('#am-pcomp .am-pcomp-cuerpo');
-      if (ids && ids.length) window.amPcompZoom(0);
-      else if (cu && cu.scrollWidth > cu.clientWidth + 20) { window.amPcompZoom(0); if (pcZoom < 0.55) { pcZoom = 0.55; pcAplicarZoom(); } }
-    }, 60);
+    // Se abre encajada al ancho del móvil; luego se amplía pellizcando o con + / −
+    setTimeout(function () { window.amPcompZoom(0); }, 60);
     try { history.pushState({ amPcomp: 1 }, ''); } catch (e) {}
     try { if (window.screen && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); } catch (e) {}
   };
@@ -2318,6 +2399,7 @@
     pcMov.slice().reverse().forEach(function (m) { if (m.s && m.s.parentNode === m.p) m.p.insertBefore(m.e, m.s); else m.p.appendChild(m.e); });
     pcMov = []; pcVista = null;
     document.body.classList.remove('am-pcomp-abierta');
+    setTimeout(ajusteMovil, 60);
     try { if (window.screen && screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
   }
   window.amPantallaCompletaCerrar = function () {
@@ -2332,8 +2414,9 @@
       pcVista.style.zoom = 1;
       const cuerpo = document.querySelector('#am-pcomp .am-pcomp-cuerpo');
       const ancho = Math.max(pcVista.scrollWidth, cuerpo.scrollWidth) || 1, disp = cuerpo.clientWidth - 12;
-      pcZoom = Math.max(0.25, Math.min(1, disp / ancho));
-    } else pcZoom = Math.max(0.25, Math.min(2.5, Math.round((pcZoom + d) * 10) / 10));
+      pcZoom = Math.max(0.2, Math.min(1, disp / ancho));
+      pcMin = pcZoom;
+    } else pcZoom = Math.max(Math.min(pcMin, 1) * 0.8, Math.min(3, Math.round((pcZoom + d) * 10) / 10));
     pcAplicarZoom();
   };
   function capaPantallaCompleta() {
@@ -2347,6 +2430,7 @@
       '<button class="am-pcomp-volver" onclick="amPantallaCompletaCerrar()"><i class="fa-solid fa-arrow-left"></i> Volver</button>' +
       '<div class="am-pcomp-zoom"><button onclick="amPcompZoom(-0.1)" aria-label="Alejar">−</button><span id="am-pcomp-z">100%</span><button onclick="amPcompZoom(0.1)" aria-label="Acercar">+</button><button onclick="amPcompZoom(0)">Ajustar</button></div>' +
       '</div><div class="am-pcomp-cuerpo"></div></div>');
+    conectarPellizco(document.querySelector('#am-pcomp .am-pcomp-cuerpo'));
   }
   window.amMenuMovil = function (v) { document.body.classList.toggle('am-menu-abierto', v === undefined ? !document.body.classList.contains('am-menu-abierto') : !!v); };
   window.__mejorasArranque = function () {
